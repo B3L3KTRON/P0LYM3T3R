@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+
+# JUCE / Projucer
+Builds/
+JuceLibraryCode/
+*.jucer.bak
+
+# CMake
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+
+# IDE
+.vscode/
+.idea/
+
+# Audio-Arbeitsdateien
+*.asd
+/samples-local/
