@@ -1,0 +1,58 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests-linux:
+    name: Engine- und Render-Tests (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abhängigkeiten
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev
+      - name: Konfigurieren
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Bauen
+        run: cmake --build build --target p0ly_tests p0ly_render_test
+      - name: Testen
+        run: ctest --test-dir build --output-on-failure
+
+  macos:
+    name: macOS (AU, VST3, App – Universal)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Konfigurieren
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+      - name: Bauen
+        run: cmake --build build --target P0LYM3T3R_All p0ly_tests p0ly_render_test
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Ad-hoc signieren
+        run: |
+          cd build/P0LYM3T3R_artefacts/Release
+          codesign --force --deep -s - AU/P0LYM3T3R.component
+          codesign --force --deep -s - VST3/P0LYM3T3R.vst3
+          codesign --force --deep -s - Standalone/P0LYM3T3R.app
+      - name: AU validieren (auval)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R build/P0LYM3T3R_artefacts/Release/AU/P0LYM3T3R.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 2
+          auval -strict -v aumu P0ly B3lk
+      - name: Paketieren
+        run: |
+          mkdir -p dist
+          cd build/P0LYM3T3R_artefacts/Release
+          ditto -c -k --keepParent Standalone/P0LYM3T3R.app "$GITHUB_WORKSPACE/dist/P0LYM3T3R-app.zip"
+          ditto -c -k --keepParent AU/P0LYM3T3R.component "$GITHUB_WORKSPACE/dist/P0LYM3T3R-au.zip"
+          ditto -c -k --keepParent VST3/P0LYM3T3R.vst3 "$GITHUB_WORKSPACE/dist/P0LYM3T3R-vst3.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: P0LYM3T3R-macOS
+          path: dist/*.zip
